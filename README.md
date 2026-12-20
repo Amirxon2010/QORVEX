@@ -33,3 +33,8 @@ Repository root loyiha papkasi. Framework: Vite. Build command: `npm run build`.
 ## Xavfsizlik
 
 Faqat publishable key brauzerga yuboriladi. Service-role yoki database maxfiy qiymatlari frontend bundle ichiga kiritilmasligi kerak. Production imtihonlaridan oldin mustaqil xavfsizlik auditi, MFA, rate limiting, backup tiklash va yuklama sinovlari zarur.
+
+
+## Product architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture decisions, delivery phases, acceptance gates and implementation boundaries derived from the QORVEX master brief.
