@@ -7,6 +7,9 @@ Project: `qorvex` (region `eu-west-1`). The connected Supabase project already c
 ### Organization self-service onboarding
 Adds `public.create_organization(label text)`, which requires an authenticated user, validates the organization name, creates the organization and inserts the caller as its `admin` membership. Execution is revoked from `PUBLIC` and `anon`, and granted only to `authenticated`.
 
+### Admin member assignment
+Adds `public.add_member(tenant, member_email, assigned_role)`. Only an authenticated organization admin can attach an already-registered QORVEX account as a `teacher` or `student`. It does not create accounts or send invitations. `PUBLIC` and `anon` execution are revoked; only `authenticated` can call it.
+
 ### RPC permission hardening
 Revokes `PUBLIC` and `anon` execution of `public.exam_step(uuid,jsonb,integer,boolean)` and `public.publish_exam(uuid,text,integer,jsonb)`. Both remain callable by `authenticated`; each function checks the caller's membership and role internally.
 
