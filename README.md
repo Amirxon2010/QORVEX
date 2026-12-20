@@ -38,3 +38,10 @@ Faqat publishable key brauzerga yuboriladi. Service-role yoki database maxfiy qi
 ## Product architecture
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture decisions, delivery phases, acceptance gates and implementation boundaries derived from the QORVEX master brief.
+
+
+## Working examination MVP
+
+The connected Supabase project now supports organization self-onboarding, admin/teacher exam authoring, student exam listing, server-created attempts, revision-checked answer saves, server-side grading, and result display. See [docs/SUPABASE.md](docs/SUPABASE.md) for the live database contract and security boundaries.
+
+The frontend build has been deployed to a Vercel preview. Authentication and exam flows still need an end-to-end test using real admin, teacher, and student accounts before production use.
