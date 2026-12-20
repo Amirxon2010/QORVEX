@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, Clock3, Plus, RefreshCw, Building2 } from "lucide-react";
 import { listAvailableExams, saveExamProgress, startExam, toAnswerMap, type AttemptRecord, type ExamRecord } from "../lib/exams";
@@ -34,8 +35,10 @@ export default function ExamWorkspace({ client, onRequireLogin }: Props) {
       if (memberError) throw memberError;
       const rows = (memberRows ?? []) as Membership[];
       setMemberships(rows);
-      if (!activeOrg || !rows.some((row) => row.org === activeOrg)) setActiveOrg(rows[0]?.org ?? "");
-      const { data, error } = await client.from("exams").select("id,title,minutes,questions").order("title", { ascending: true });
+      const targetOrg = activeOrg && rows.some((row) => row.org === activeOrg) ? activeOrg : rows[0]?.org ?? "";
+      if (targetOrg !== activeOrg) setActiveOrg(targetOrg);
+      if (!targetOrg) { setExams([]); return; }
+      const { data, error } = await client.from("exams").select("id,title,minutes,questions").eq("org", targetOrg).order("title", { ascending: true });
       if (error) throw error;
       setExams((data ?? []) as ExamRecord[]);
     } catch (error) {
@@ -49,7 +52,7 @@ export default function ExamWorkspace({ client, onRequireLogin }: Props) {
     // Refresh when the signed-in Supabase client changes.
   }, [client]);
 
-  async function createOrganization(event: React.FormEvent) {
+  async function createOrganization(event: FormEvent) {
     event.preventDefault();
     if (!client) return;
     setSaving(true); setNotice("");
@@ -63,7 +66,7 @@ export default function ExamWorkspace({ client, onRequireLogin }: Props) {
     finally { setSaving(false); }
   }
 
-  async function publishExam(event: React.FormEvent) {
+  async function publishExam(event: FormEvent) {
     event.preventDefault();
     if (!client || !activeOrg) return;
     setSaving(true); setNotice("");
@@ -128,7 +131,7 @@ export default function ExamWorkspace({ client, onRequireLogin }: Props) {
   return <section className="panel exam-list">
     <div className="panel-top"><div><small>QORVEX / ASSESSMENT</small><h2>Imtihonlar markazi</h2></div><BookOpenCheck size={25}/></div>
     {memberships.length === 0 && !loading ? <div className="onboarding"><Building2 size={26}/><h3>Tashkilotingizni yarating</h3><p className="muted">Yangi tashkilot ochganingizda siz administrator bo‘lasiz va imtihonlar yaratishingiz mumkin.</p><form onSubmit={(event) => void createOrganization(event)}><input required minLength={1} maxLength={100} value={orgName} onChange={(event) => setOrgName(event.target.value)} placeholder="Tashkilot nomi"/><button className="primary-button" disabled={saving || !orgName.trim()}>{saving ? "Yaratilmoqda…" : "Tashkilot yaratish"} <ArrowRight size={15}/></button></form></div> : null}
-    {memberships.length > 1 && <label className="org-picker">Tashkilot<select value={activeOrg} onChange={(event) => setActiveOrg(event.target.value)}>{memberships.map((row) => <option key={row.org} value={row.org}>{row.org.slice(0, 8)}… · {row.role}</option>)}</select></label>}
+    {memberships.length > 1 && <label className="org-picker">Tashkilot<select value={activeOrg} onChange={(event) => { const org = event.target.value; setActiveOrg(org); if (client) void client.from("exams").select("id,title,minutes,questions").eq("org", org).order("title", { ascending: true }).then(({ data, error }) => { if (error) setNotice(error.message); else setExams((data ?? []) as ExamRecord[]); }); }}>{memberships.map((row) => <option key={row.org} value={row.org}>{row.org.slice(0, 8)}… · {row.role}</option>)}</select></label>}
     {canPublish && <div className="authoring"><div className="authoring-head"><div><small>ADMIN / TEACHER</small><h3>Imtihon yaratish</h3></div><button className="secondary-button" onClick={() => setExamFormOpen((open) => !open)}><Plus size={15}/>{examFormOpen ? "Yopish" : "Yangi imtihon"}</button></div>
       {examFormOpen && <form className="exam-form" onSubmit={(event) => void publishExam(event)}><label>Imtihon nomi<input required minLength={1} maxLength={140} value={examTitle} onChange={(event) => setExamTitle(event.target.value)} placeholder="Masalan: Kirish sinovi"/></label><label>Davomiyligi (daqiqada)<input type="number" min={1} max={240} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}/></label>
         {drafts.map((draft, questionIndex) => <fieldset className="question-editor" key={questionIndex}><legend>{questionIndex + 1}-bosqich · {["Asosiy bilim","Amaliy topshiriq","Mantiqiy tahlil"][questionIndex]}</legend><label>Savol<input required maxLength={1500} value={draft.prompt} onChange={(event) => setDrafts((old) => old.map((q, i) => i === questionIndex ? { ...q, prompt: event.target.value } : q))}/></label><div className="option-editor">{draft.options.map((option, optionIndex) => <label key={optionIndex}>Variant {String.fromCharCode(65 + optionIndex)}<input required maxLength={400} value={option} onChange={(event) => setDrafts((old) => old.map((q, i) => i === questionIndex ? { ...q, options: q.options.map((v, j) => j === optionIndex ? event.target.value : v) } : q))}/></label>)}</div><label>To‘g‘ri javob<select value={draft.key} onChange={(event) => setDrafts((old) => old.map((q, i) => i === questionIndex ? { ...q, key: Number(event.target.value) } : q))}><option value={0}>A</option><option value={1}>B</option><option value={2}>C</option><option value={3}>D</option></select></label></fieldset>)}
