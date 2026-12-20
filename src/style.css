@@ -84,3 +84,11 @@ footer{max-width:1240px;margin:40px auto 0;padding:28px 0;border-top:1px solid v
 .org-picker{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:12px;margin:20px 0}
 .org-picker select{max-width:300px}
 @media(max-width:540px){.onboarding form{flex-direction:column}.option-editor{grid-template-columns:1fr}.authoring-head{align-items:flex-start;flex-direction:column}.org-picker{align-items:flex-start;flex-direction:column}}
+
+
+.member-management{padding:22px 0;border-bottom:1px solid var(--line);margin-bottom:22px}
+.member-management h3{font-size:17px;margin:10px 0 6px}
+.member-management form{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:10px;margin-top:15px}
+.member-management input,.member-management select{min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:12px}
+.member-management .primary-button{white-space:nowrap;padding:10px 14px;font-size:12px}
+@media(max-width:600px){.member-management form{grid-template-columns:1fr}.member-management .primary-button{width:100%}}
