@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { ArrowRight, ArrowUpRight, BookOpenCheck, CheckCircle2, LogOut, Moon, Sun } from "lucide-react";
+import ExamWorkspace from "./components/ExamWorkspace";
 import "./style.css";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -84,14 +85,7 @@ function App() {
       </section>
       <section className="stage-grid"><article><small>01 / 03</small><h2>Asosiy bilim</h2><p>Asosiy tushunchalar va bilimlarni esga oling.</p></article><article><small>02 / 03</small><h2>Amaliy topshiriq</h2><p>Bilimingizni real masalalarda qo‘llang.</p></article><article><small>03 / 03</small><h2>Mantiqiy tahlil</h2><p>Qonuniyatni toping va xulosa chiqaring.</p></article></section></>}
 
-      {page === "practice" && <section className="panel quiz-panel">
-        {!finished ? <><div className="panel-top"><div><small>{demoQuestions[step].stage}</small><h2>Sinov imtihoni</h2></div><span className="counter">{step + 1} / {demoQuestions.length}</span></div>
-          <div className="progress"><span style={{width: ((step + 1) / demoQuestions.length * 100) + "%"}}/></div>
-          <h3 className="question">{demoQuestions[step].prompt}</h3>
-          <div className="answers">{demoQuestions[step].options.map((option, i) => <button key={option} className={answers[step] === i ? "answer selected" : "answer"} onClick={() => choose(i)}><span>{String.fromCharCode(65 + i)}</span>{option}</button>)}</div>
-          <div className="quiz-footer"><button className="secondary-button" disabled={step === 0} onClick={() => setStep((n) => n - 1)}>Oldingi</button>{step < demoQuestions.length - 1 ? <button className="primary-button" disabled={answers[step] === undefined} onClick={() => setStep((n) => n + 1)}>Keyingi <ArrowRight size={16}/></button> : <button className="primary-button" disabled={answers[step] === undefined} onClick={() => setFinished(true)}>Yakunlash <CheckCircle2 size={16}/></button>}</div>
-        </> : <div className="result"><small>NATIJA</small><h2>{score} / {demoQuestions.length}</h2><p>Sinov yakunlandi. Bu lokal mashq natijasi, rasmiy baholash emas.</p><button className="primary-button" onClick={startPractice}>Qayta boshlash <ArrowRight size={16}/></button></div>}
-      </section>}
+      {page === "practice" && <ExamWorkspace client={supabase} onRequireLogin={() => setPage("account")} />}
 
       {page === "account" && <section className="panel account-panel">
         {session ? <><small>QORVEX ID</small><h2>Shaxsiy kabinet</h2><p className="muted">{session.user.email}</p><p>Auth ulanishi faol. Tashkilotga biriktirish va rollar Supabase administrator tomonidan boshqariladi.</p><button className="primary-button" onClick={() => void supabase?.auth.signOut()}>Chiqish <LogOut size={16}/></button></> :
