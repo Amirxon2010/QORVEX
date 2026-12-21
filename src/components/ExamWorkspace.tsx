@@ -4,12 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, Clock3, Plus, RefreshCw, Building2 } from "lucide-react";
 import { listAvailableExams, saveExamProgress, startExam, toAnswerMap, type AttemptRecord, type ExamRecord } from "../lib/exams";
 
-type Props = { client: SupabaseClient | null; onRequireLogin: () => void };
+type Props = { client: SupabaseClient | null; userId: string | null; onRequireLogin: () => void };
 type Membership = { org: string; role: "admin" | "teacher" | "student" };
 type DraftQuestion = { prompt: string; options: string[]; key: number };
 const blankQuestion = (): DraftQuestion => ({ prompt: "", options: ["", "", "", ""], key: 0 });
 
-export default function ExamWorkspace({ client, onRequireLogin }: Props) {
+export default function ExamWorkspace({ client, userId, onRequireLogin }: Props) {
   const [exams, setExams] = useState<ExamRecord[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [activeOrg, setActiveOrg] = useState("");
@@ -49,10 +49,24 @@ export default function ExamWorkspace({ client, onRequireLogin }: Props) {
   }
 
   useEffect(() => {
-    if (!client) { setLoading(false); return; }
+    // Auth state can change while this workspace remains mounted. Reset any
+    // user-scoped state first so a previous account's data is never displayed.
+    setSelected(null);
+    setAttempt(null);
+    setAnswers({});
+    setIndex(0);
+    setFinished(false);
+    setMemberships([]);
+    setExams([]);
+    setActiveOrg("");
+    setNotice("");
+
+    if (!client || !userId) {
+      setLoading(false);
+      return;
+    }
     void refreshWorkspace();
-    // Refresh when the signed-in Supabase client changes.
-  }, [client]);
+  }, [client, userId]);
 
   async function createOrganization(event: FormEvent) {
     event.preventDefault();
