@@ -118,8 +118,11 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
     setSaving(true); setNotice("");
     try {
       const current = await startExam(client, exam.id);
-      setSelected(exam); setAttempt(current); setAnswers(toAnswerMap(current.answers));
-      setIndex(0); setFinished(current.score !== null);
+      const restoredAnswers = toAnswerMap(current.answers);
+      const firstUnanswered = exam.questions.findIndex((_, questionIndex) => restoredAnswers[questionIndex] === undefined);
+      setSelected(exam); setAttempt(current); setAnswers(restoredAnswers);
+      setIndex(firstUnanswered === -1 ? exam.questions.length - 1 : firstUnanswered);
+      setFinished(current.score !== null);
       setSecondsLeft(Math.max(0, Math.ceil((Date.parse(current.deadline) - Date.now()) / 1000)));
       autoFinishRef.current = false;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Imtihonni boshlash amalga oshmadi."); }
