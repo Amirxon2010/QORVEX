@@ -85,7 +85,7 @@ function App() {
       </section>
       <section className="stage-grid"><article><small>01 / 03</small><h2>Asosiy bilim</h2><p>Asosiy tushunchalar va bilimlarni esga oling.</p></article><article><small>02 / 03</small><h2>Amaliy topshiriq</h2><p>Bilimingizni real masalalarda qo‘llang.</p></article><article><small>03 / 03</small><h2>Mantiqiy tahlil</h2><p>Qonuniyatni toping va xulosa chiqaring.</p></article></section></>}
 
-      {page === "practice" && <ExamWorkspace client={supabase} onRequireLogin={() => setPage("account")} />}
+      {page === "practice" && <ExamWorkspace client={supabase} userId={session?.user.id ?? null} onRequireLogin={() => setPage("account")} />}
 
       {page === "account" && <section className="panel account-panel">
         {session ? <><small>QORVEX ID</small><h2>Shaxsiy kabinet</h2><p className="muted">{session.user.email}</p><p>Auth ulanishi faol. Tashkilotga biriktirish va rollar Supabase administrator tomonidan boshqariladi.</p><button className="primary-button" onClick={() => void supabase?.auth.signOut()}>Chiqish <LogOut size={16}/></button></> :
