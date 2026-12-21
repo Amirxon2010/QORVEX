@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, Clock3, Plus, RefreshCw, Building2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, Clock3, Plus, RefreshCw, Building2, Home, LogOut } from "lucide-react";
 import { saveExamProgress, startExam, toAnswerMap, type AttemptRecord, type ExamRecord } from "../lib/exams";
 
 type Props = { client: SupabaseClient | null; userId: string | null; onRequireLogin: () => void };
@@ -201,12 +201,14 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
     return () => window.clearInterval(timer);
   }, [client, selected, attempt, answers, finished, saving]);
 
-  if (!client) return <section className="panel account-panel"><BookOpenCheck size={26}/><h2>Haqiqiy imtihonlar uchun tizimga kiring</h2><p>Imtihonlar shaxsiy hisob va tashkilot a’zoligi orqali ko‘rsatiladi.</p><button className="primary-button" onClick={onRequireLogin}>Kabinetga kirish <ArrowRight size={16}/></button></section>;
+  const exitActions = <div className="workspace-actions"><button className="secondary-button" onClick={onRequireLogin}><Home size={15}/> Bosh sahifa / kabinet</button>{userId && <button className="secondary-button" onClick={() => void client?.auth.signOut()}><LogOut size={15}/> Hisobdan chiqish</button>}</div>;
+
+  if (!client) return <section className="panel account-panel">{exitActions}<BookOpenCheck size={26}/><h2>Haqiqiy imtihonlar uchun tizimga kiring</h2><p>Imtihonlar shaxsiy hisob va tashkilot a’zoligi orqali ko‘rsatiladi.</p><button className="primary-button" onClick={onRequireLogin}>Kabinetga kirish <ArrowRight size={16}/></button></section>;
 
   if (selected && attempt) {
-    if (finished || attempt.score !== null) return <section className="panel result"><CheckCircle2 size={32}/><small>IMTIHON YAKUNLANDI</small><h2>{attempt.score ?? 0} / {selected.questions.length}</h2><p>{selected.title}</p><p className="muted">Natija serverda qayd etildi.</p><button className="primary-button" onClick={() => { setSelected(null); setAttempt(null); setFinished(false); }}>Imtihonlar ro‘yxatiga qaytish <ArrowLeft size={16}/></button></section>;
+    if (finished || attempt.score !== null) return <section className="panel result">{exitActions}<CheckCircle2 size={32}/><small>IMTIHON YAKUNLANDI</small><h2>{attempt.score ?? 0} / {selected.questions.length}</h2><p>{selected.title}</p><p className="muted">Natija serverda qayd etildi.</p><button className="primary-button" onClick={() => { setSelected(null); setAttempt(null); setFinished(false); }}>Imtihonlar ro‘yxatiga qaytish <ArrowLeft size={16}/></button></section>;
     const question = selected.questions[index];
-    return <section className="panel quiz-panel"><div className="panel-top"><div><small>{question.stage === 1 ? "ASOSIY BILIM" : question.stage === 2 ? "AMALIY TOPSHIRIQ" : "MANTIQIY TAHLIL"}</small><h2>{selected.title}</h2></div><span className="counter">{index + 1} / {selected.questions.length}</span></div>
+    return <section className="panel quiz-panel">{exitActions}<div className="panel-top"><div><small>{question.stage === 1 ? "ASOSIY BILIM" : question.stage === 2 ? "AMALIY TOPSHIRIQ" : "MANTIQIY TAHLIL"}</small><h2>{selected.title}</h2></div><span className="counter">{index + 1} / {selected.questions.length}</span></div>
       <div className="progress"><span style={{ width: `${((index + 1) / selected.questions.length) * 100}%` }}/></div><div className="deadline"><Clock3 size={14}/> Qolgan vaqt: {String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:{String(secondsLeft % 60).padStart(2, "0")} <span aria-live="polite">{saving ? "· Javob saqlanmoqda…" : "· Javoblar avtomatik saqlanadi"}</span></div>
       <h3 className="question">{question.prompt}</h3><div className="answers">{question.options.map((option, optionIndex) => <button key={`${index}-${optionIndex}`} className={answers[index] === optionIndex ? "answer selected" : "answer"} disabled={saving} onClick={() => void chooseAnswer(optionIndex)}><span>{String.fromCharCode(65 + optionIndex)}</span>{option}</button>)}</div>
       {notice && <p role="alert" className="notice">{notice}</p>}<div className="quiz-footer"><button className="secondary-button" disabled={index === 0 || saving} onClick={() => setIndex((value) => value - 1)}>Oldingi</button>{index < selected.questions.length - 1 ? <button className="primary-button" disabled={saving || answers[index] === undefined} onClick={() => void moveNext()}>{saving ? "Saqlanmoqda…" : "Saqlash va keyingi"} <ArrowRight size={16}/></button> : <button className="primary-button" disabled={saving || answers[index] === undefined} onClick={() => void finish()}>{saving ? "Yakunlanmoqda…" : "Imtihonni yakunlash"} <CheckCircle2 size={16}/></button>}</div>
