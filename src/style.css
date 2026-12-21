@@ -92,3 +92,5 @@ footer{max-width:1240px;margin:40px auto 0;padding:28px 0;border-top:1px solid v
 .member-management input,.member-management select{min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:12px}
 .member-management .primary-button{white-space:nowrap;padding:10px 14px;font-size:12px}
 @media(max-width:600px){.member-management form{grid-template-columns:1fr}.member-management .primary-button{width:100%}}
+
+.workspace-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px;margin-bottom:22px}.workspace-actions .secondary-button{font-size:12px;padding:9px 13px}@media(max-width:540px){.workspace-actions{justify-content:stretch}.workspace-actions .secondary-button{flex:1;justify-content:center}}
