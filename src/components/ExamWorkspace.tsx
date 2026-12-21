@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, Clock3, Plus, RefreshCw, Building2 } from "lucide-react";
@@ -20,6 +20,8 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const autoFinishRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [orgName, setOrgName] = useState("");
   const [examFormOpen, setExamFormOpen] = useState(false);
@@ -116,8 +118,32 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
       const current = await startExam(client, exam.id);
       setSelected(exam); setAttempt(current); setAnswers(toAnswerMap(current.answers));
       setIndex(0); setFinished(current.score !== null);
+      setSecondsLeft(Math.max(0, Math.ceil((Date.parse(current.deadline) - Date.now()) / 1000)));
+      autoFinishRef.current = false;
     } catch (error) { setNotice(error instanceof Error ? error.message : "Imtihonni boshlash amalga oshmadi."); }
     finally { setSaving(false); }
+  }
+
+  async function chooseAnswer(optionIndex: number) {
+    if (!client || !selected || !attempt || saving || finished) return;
+    const nextAnswers = { ...answers, [index]: optionIndex };
+    setAnswers(nextAnswers);
+    setSaving(true);
+    setNotice("");
+    try {
+      const updated = await saveExamProgress(
+        client,
+        selected.id,
+        Object.fromEntries(Object.entries(nextAnswers).map(([key, value]) => [key, value])),
+        attempt.revision,
+        false,
+      );
+      setAttempt(updated);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Javobni avtomatik saqlash amalga oshmadi. Keyingi bosqichdan oldin qayta urinib ko‘ring.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function moveNext() {
@@ -140,14 +166,44 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
     finally { setSaving(false); }
   }
 
+  useEffect(() => {
+    if (!client || !selected || !attempt || finished || attempt.score !== null) return;
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((Date.parse(attempt.deadline) - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining === 0 && !saving && !autoFinishRef.current) {
+        autoFinishRef.current = true;
+        setSaving(true);
+        setNotice("Vaqt tugadi. Imtihon serverda yakunlanmoqda…");
+        void saveExamProgress(
+          client,
+          selected.id,
+          Object.fromEntries(Object.entries(answers).map(([key, value]) => [key, value])),
+          attempt.revision,
+          true,
+        ).then((updated) => {
+          setAttempt(updated);
+          setFinished(true);
+          setNotice("Vaqt tugadi. Imtihon avtomatik yakunlandi.");
+        }).catch((error) => {
+          autoFinishRef.current = false;
+          setNotice(error instanceof Error ? error.message : "Imtihonni avtomatik yakunlab bo‘lmadi. Qayta urinib ko‘ring.");
+        }).finally(() => setSaving(false));
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [client, selected, attempt, answers, finished, saving]);
+
   if (!client) return <section className="panel account-panel"><BookOpenCheck size={26}/><h2>Haqiqiy imtihonlar uchun tizimga kiring</h2><p>Imtihonlar shaxsiy hisob va tashkilot a’zoligi orqali ko‘rsatiladi.</p><button className="primary-button" onClick={onRequireLogin}>Kabinetga kirish <ArrowRight size={16}/></button></section>;
 
   if (selected && attempt) {
     if (finished || attempt.score !== null) return <section className="panel result"><CheckCircle2 size={32}/><small>IMTIHON YAKUNLANDI</small><h2>{attempt.score ?? 0} / {selected.questions.length}</h2><p>{selected.title}</p><p className="muted">Natija serverda qayd etildi.</p><button className="primary-button" onClick={() => { setSelected(null); setAttempt(null); setFinished(false); }}>Imtihonlar ro‘yxatiga qaytish <ArrowLeft size={16}/></button></section>;
     const question = selected.questions[index];
     return <section className="panel quiz-panel"><div className="panel-top"><div><small>{question.stage === 1 ? "ASOSIY BILIM" : question.stage === 2 ? "AMALIY TOPSHIRIQ" : "MANTIQIY TAHLIL"}</small><h2>{selected.title}</h2></div><span className="counter">{index + 1} / {selected.questions.length}</span></div>
-      <div className="progress"><span style={{ width: `${((index + 1) / selected.questions.length) * 100}%` }}/></div><div className="deadline"><Clock3 size={14}/> Yakunlash muddati: {new Date(attempt.deadline).toLocaleString()}</div>
-      <h3 className="question">{question.prompt}</h3><div className="answers">{question.options.map((option, optionIndex) => <button key={`${index}-${optionIndex}`} className={answers[index] === optionIndex ? "answer selected" : "answer"} disabled={saving} onClick={() => setAnswers((old) => ({ ...old, [index]: optionIndex }))}><span>{String.fromCharCode(65 + optionIndex)}</span>{option}</button>)}</div>
+      <div className="progress"><span style={{ width: `${((index + 1) / selected.questions.length) * 100}%` }}/></div><div className="deadline"><Clock3 size={14}/> Qolgan vaqt: {String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:{String(secondsLeft % 60).padStart(2, "0")} <span aria-live="polite">{saving ? "· Javob saqlanmoqda…" : "· Javoblar avtomatik saqlanadi"}</span></div>
+      <h3 className="question">{question.prompt}</h3><div className="answers">{question.options.map((option, optionIndex) => <button key={`${index}-${optionIndex}`} className={answers[index] === optionIndex ? "answer selected" : "answer"} disabled={saving} onClick={() => void chooseAnswer(optionIndex)}><span>{String.fromCharCode(65 + optionIndex)}</span>{option}</button>)}</div>
       {notice && <p role="alert" className="notice">{notice}</p>}<div className="quiz-footer"><button className="secondary-button" disabled={index === 0 || saving} onClick={() => setIndex((value) => value - 1)}>Oldingi</button>{index < selected.questions.length - 1 ? <button className="primary-button" disabled={saving || answers[index] === undefined} onClick={() => void moveNext()}>{saving ? "Saqlanmoqda…" : "Saqlash va keyingi"} <ArrowRight size={16}/></button> : <button className="primary-button" disabled={saving || answers[index] === undefined} onClick={() => void finish()}>{saving ? "Yakunlanmoqda…" : "Imtihonni yakunlash"} <CheckCircle2 size={16}/></button>}</div>
     </section>;
   }
@@ -165,7 +221,7 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
       {examFormOpen && <form className="exam-form" onSubmit={(event) => void publishExam(event)}><label>Imtihon nomi<input required minLength={1} maxLength={140} value={examTitle} onChange={(event) => setExamTitle(event.target.value)} placeholder="Masalan: Kirish sinovi"/></label><label>Davomiyligi (daqiqada)<input type="number" min={1} max={240} value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}/></label>
         {drafts.map((draft, questionIndex) => <fieldset className="question-editor" key={questionIndex}><legend>{questionIndex + 1}-bosqich · {["Asosiy bilim","Amaliy topshiriq","Mantiqiy tahlil"][questionIndex]}</legend><label>Savol<input required maxLength={1500} value={draft.prompt} onChange={(event) => setDrafts((old) => old.map((q, i) => i === questionIndex ? { ...q, prompt: event.target.value } : q))}/></label><div className="option-editor">{draft.options.map((option, optionIndex) => <label key={optionIndex}>Variant {String.fromCharCode(65 + optionIndex)}<input required maxLength={400} value={option} onChange={(event) => setDrafts((old) => old.map((q, i) => i === questionIndex ? { ...q, options: q.options.map((v, j) => j === optionIndex ? event.target.value : v) } : q))}/></label>)}</div><label>To‘g‘ri javob<select value={draft.key} onChange={(event) => setDrafts((old) => old.map((q, i) => i === questionIndex ? { ...q, key: Number(event.target.value) } : q))}><option value={0}>A</option><option value={1}>B</option><option value={2}>C</option><option value={3}>D</option></select></label></fieldset>)}
         <button className="primary-button" disabled={saving}>{saving ? "E’lon qilinmoqda…" : "Imtihonni e’lon qilish"} <ArrowRight size={16}/></button></form>}</div>}
-    {canTake && <><p className="muted">Tashkilotingiz e’lon qilgan imtihonlar. Javoblar serverga saqlanadi va natija serverda hisoblanadi.</p>{loading ? <p className="muted">Imtihonlar yuklanmoqda…</p> : exams.length === 0 ? <div className="empty-state"><BookOpenCheck size={25}/><p>Hozircha sizga ochiq imtihon mavjud emas.</p></div> : <div className="exam-list-items">{exams.map((exam) => <article className="exam-item" key={exam.id}><div><h3>{exam.title}</h3><p><Clock3 size={13}/> {exam.minutes} daqiqa <span>·</span> {exam.questions.length} ta savol</p></div><button className="primary-button" disabled={saving} onClick={() => void begin(exam)}>{saving ? "Kuting…" : "Boshlash"} <ArrowRight size={15}/></button></article>)}</div>}</>}
+    {canTake && <><p className="muted">Tashkilotingiz e’lon qilgan imtihonlar. Javoblar serverga saqlanadi va natija serverda hisoblanadi.</p>{loading ? <p className="muted">Imtihonlar yuklanmoqda…</p> : exams.length === 0 ? <div className="empty-state"><BookOpenCheck size={25}/><p>Hozircha sizga ochiq imtihon mavjud emas.</p></div> : <div className="exam-list-items">{exams.map((exam) => <article className="exam-item" key={exam.id}><div><h3>{exam.title}</h3><p><Clock3 size={13}/> {exam.minutes} daqiqa <span>·</span> {exam.questions.length} ta savol</p></div><button className="primary-button" disabled={saving} onClick={() => void begin(exam)}>{saving ? "Kuting…" : "Boshlash / davom ettirish"} <ArrowRight size={15}/></button></article>)}</div>}</>}
     {memberships.length > 0 && !canPublish && !canTake && <p className="muted">Bu tashkilotdagi rolingiz imtihon yaratish yoki topshirishga ruxsat bermaydi.</p>}
     {notice && <p role="alert" className="notice">{notice}</p>}<button className="text-button" onClick={() => void refreshWorkspace()}><RefreshCw size={14}/> Yangilash</button>
   </section>;
