@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ArrowLeft, ArrowRight, BookOpenCheck, CheckCircle2, Clock3, Plus, RefreshCw, Building2 } from "lucide-react";
-import { listAvailableExams, saveExamProgress, startExam, toAnswerMap, type AttemptRecord, type ExamRecord } from "../lib/exams";
+import { saveExamProgress, startExam, toAnswerMap, type AttemptRecord, type ExamRecord } from "../lib/exams";
 
 type Props = { client: SupabaseClient | null; userId: string | null; onRequireLogin: () => void };
 type Membership = { org: string; role: "admin" | "teacher" | "student" };
@@ -58,6 +58,8 @@ export default function ExamWorkspace({ client, userId, onRequireLogin }: Props)
     setAnswers({});
     setIndex(0);
     setFinished(false);
+    setSecondsLeft(0);
+    autoFinishRef.current = false;
     setMemberships([]);
     setExams([]);
     setActiveOrg("");
